@@ -1,0 +1,82 @@
+QWEN IMAGE EDIT EN RUNPOD SERVERLESS + BOT DE TELEGRAM
+=======================================================
+Repo: https://github.com/hijdese2020/qwen_image_edit
+
+RESUMEN DEL REPO
+----------------
+- Plantilla de worker para RunPod Serverless que ejecuta un flujo de
+  ComfyUI con Qwen Image Edit.
+- Soporta 1, 2 o 3 imagenes de entrada; el flujo se elige solo segun
+  cuantas imagenes envies.
+- Cada imagen se puede pasar como URL, ruta de archivo o base64.
+- Archivos principales: Dockerfile, handler.py, entrypoint.sh, flujos
+  JSON de ComfyUI, ejemplos de peticion y test_api.py.
+
+ENTRADA (campo "input")
+-----------------------
+  prompt          texto con la edicion deseada (obligatorio)
+  image_url / image_path / image_base64
+                  primera imagen (obligatorio, una de las tres formas)
+  image_url_2 / image_path_2 / image_base64_2     (opcional)
+  image_url_3 / image_path_3 / image_base64_3     (opcional)
+  seed            entero (obligatorio)
+  width, height   tamano de salida en pixeles (obligatorios)
+
+SALIDA
+------
+  Exito:  {"image": "<base64 sin prefijo data:>"}
+  Error:  {"error": "<mensaje>"}
+
+PARTE 1: DESPLIEGUE EN RUNPOD SERVERLESS
+----------------------------------------
+1. Haz un fork del repo en tu cuenta de GitHub.
+2. En RunPod: Settings > Connections > GitHub, y autoriza el acceso.
+3. Serverless > New Endpoint > GitHub Repo. Elige tu fork, rama main.
+   RunPod construye la imagen desde el Dockerfile (puede tardar).
+4. Configuracion sugerida:
+   - GPU: 24 GB como minimo, 48 GB si quieres ir seguro (verifica en
+     el Dockerfile que pesos descarga).
+   - Active workers: 0 (pagas solo cuando se usa).
+   - Max workers: 1 para empezar.
+   - Idle timeout: 30-60 s.
+   - Execution timeout: al menos 600 s.
+   - FlashBoot: activado.
+   - Network Volume: opcional, para no repetir descargas de modelos.
+5. Copia el Endpoint ID y crea una API key (Settings > API Keys).
+6. Prueba con curl:
+
+   curl -X POST "https://api.runpod.ai/v2/TU_ENDPOINT_ID/runsync" \
+     -H "Authorization: Bearer $RUNPOD_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"input": {
+           "prompt": "add watercolor style, soft pastel tones",
+           "image_url": "https://ejemplo.com/foto.jpg",
+           "seed": 12345, "width": 768, "height": 1024
+         }}'
+
+PARTE 2: BOT DE TELEGRAM
+------------------------
+1. Crea el bot con @BotFather y copia el token.
+2. Instala dependencias:
+     pip install "python-telegram-bot>=21" requests pillow
+3. Define variables de entorno:
+     TELEGRAM_TOKEN, RUNPOD_API_KEY, RUNPOD_ENDPOINT_ID
+4. Ejecuta:  python bot.py
+5. Envia una foto al bot con un texto (caption) que describa la edicion.
+
+Notas del script bot.py:
+- Usa /run + polling a /status/{id} para tolerar cold starts largos.
+- Calcula width/height desde tu foto (max 1024 px, multiplos de 16).
+- La llamada a RunPod corre en un hilo para no bloquear el bot.
+
+PROBLEMAS COMUNES
+-----------------
+- Primera edicion lenta: es el cold start.
+- Job en IN_QUEUE: revisa que el build termino y que hay GPU libre.
+- OOM (memoria): usa una GPU con mas VRAM o baja MAX_SIDE a 768.
+- Seguridad: no subas API keys ni tokens a GitHub.
+
+README ORIGINAL
+---------------
+Para tener el README original en .txt, abre el repo, entra a README.md,
+pulsa "Raw" y guarda la pagina como .txt desde tu navegador.
